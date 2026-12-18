@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>警察資績與警佐班落點試算器｜第6年減半與50%+50%一鍵試算</title>
+  <meta name="description" content="台灣警察資績試算與警佐班落點模擬：看第6年減半倒扣、未來分數走勢，以及筆試50%＋資績50%正取判定。純前端本機運算，不蒐集或上傳輸入資料。" />
+  <meta property="og:title" content="警察資績與警佐班落點試算器｜第6年減半與50%+50%一鍵試算" />
+  <meta property="og:description" content="填目前分數與嘉獎，試算哪年開始倒扣、警佐班筆試要考幾分。純前端本機運算，不蒐集或上傳輸入資料。" />
+  <meta property="og:type" content="website" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      overflow-x: hidden;
+      background-color: #f3f5f8;
+      color: #0f172a;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 防止 iOS 點擊輸入框自動放大 */
+    input, select, button {
+      font-size: 16px;
+    }
+    /* 隱藏數字輸入框上下箭頭 */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+    /* 滑桿美化 */
+    input[type="range"] {
+      accent-color: #1e3a5f;
+      height: 8px;
+      border-radius: 9999px;
+    }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    details[open] .chevron-icon { transform: rotate(180deg); }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- 輕量提示條（取代 alert） -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold shadow-lg whitespace-nowrap">
+    已更新
+  </div>
+
+  <!-- 單欄手機 App 容器 -->
+  <div class="w-full max-w-[580px] mx-auto px-3.5 pt-4 space-y-4 min-w-0">
+
+    <!-- ================= 頂部標題列 ================= -->
+    <header class="bg-[#1e3a5f] text-white rounded-2xl p-4 shadow-sm min-w-0">
+      <h1 class="text-xl font-extrabold tracking-tight">警察資績・警佐班試算</h1>
+      <p class="text-xs text-slate-200 mt-1 leading-relaxed">
+        填目前分數與嘉獎，秒看哪年開始倒扣、警佐班筆試要考幾分
+      </p>
+      <div class="flex items-center gap-2 mt-3.5">
+        <button type="button" id="btnLoadDemo" class="flex-1 min-h-[42px] px-3 py-2 rounded-full bg-white text-[#1e3a5f] text-sm font-bold shadow-sm active:scale-[0.98] transition">
+          套用試玩範例
+        </button>
+        <button type="button" id="btnResetEmpty" class="min-h-[42px] px-4 py-2 rounded-full bg-white/15 text-white border border-white/25 text-sm font-semibold active:scale-[0.98] transition">
+          清空重填
+        </button>
+      </div>
+    </header>
+
+    <!-- ================= 區塊 1｜照著填 3 步 ================= -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-5 min-w-0">
+
+      <!-- 第 1 步：現在的分數 -->
+      <div class="space-y-3 min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-[#1e3a5f] text-white text-xs font-extrabold flex items-center justify-center shrink-0">1</span>
+          <h2 class="text-base font-extrabold text-slate-900">現在的分數</h2>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2.5 min-w-0">
+          <div class="col-span-7 min-w-0">
+            <label for="currentTotal" class="block text-xs font-bold text-slate-700 mb-1">目前系統上的遷調績分</label>
+            <input id="currentTotal" type="number" inputmode="decimal" step="0.01" min="0" max="300" value="43.80"
+              class="w-full min-h-[48px] rounded-xl border-2 border-[#1e3a5f]/30 bg-slate-50 px-3 font-extrabold text-[#1e3a5f] focus:outline-none focus:border-[#1e3a5f] focus:bg-white" />
+          </div>
+          <div class="col-span-5 min-w-0">
+            <label for="baseYear" class="block text-xs font-bold text-slate-700 mb-1">哪一年查到的？</label>
+            <select id="baseYear" class="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-2.5 font-bold text-slate-800 focus:outline-none focus:border-[#1e3a5f]">
+              <option value="114">114年</option>
+              <option value="115" selected>115年(今年)</option>
+              <option value="116">116年</option>
+              <option value="117">117年</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500">看人事系統的「遷調績分」，不含主管考評。</p>
+      </div>
+
+      <hr class="border-slate-100" />
+
+      <!-- 第 2 步：今年和以後，每年大概拿幾支嘉獎？ -->
+      <div class="space-y-3 min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-[#1e3a5f] text-white text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
+          <h2 class="text-base font-extrabold text-slate-900">今年和以後，每年大概拿幾支嘉獎？</h2>
+        </div>
+
+        <!-- 欄位 A：今年預計 -->
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 min-w-0">
+          <label for="thisYearMerits" id="lblThisYear" class="text-sm font-bold text-slate-800 leading-snug">
+            今年（115 年）預計共拿幾支
+          </label>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btnThisMinus" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-700 active:bg-slate-200">－</button>
+            <input id="thisYearMerits" type="number" inputmode="numeric" step="1" min="0" max="400" value="90"
+              class="w-16 h-10 rounded-lg border border-slate-300 bg-white text-center font-extrabold text-slate-900 focus:outline-none focus:border-[#1e3a5f]" />
+            <button type="button" id="btnThisPlus" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-700 active:bg-slate-200">＋</button>
+          </div>
+        </div>
+
+        <!-- 欄位 B：之後每年平均 -->
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <label for="futureMeritsInput" class="text-sm font-bold text-slate-800">之後每年平均拿幾支</label>
+            <div class="flex items-center gap-1 shrink-0">
+              <input id="futureMeritsInput" type="number" inputmode="numeric" step="1" min="0" max="400" value="100"
+                class="w-16 h-9 rounded-lg border border-slate-300 bg-white text-center font-extrabold text-[#1e3a5f] focus:outline-none focus:border-[#1e3a5f]" />
+              <span class="text-xs font-bold text-slate-500">支</span>
+            </div>
+          </div>
+          <input id="futureMeritsSlider" type="range" min="20" max="200" step="5" value="100" class="w-full cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400 font-medium">
+            <span>20支</span><span>100支</span><span>200支</span>
+          </div>
+        </div>
+
+        <!-- 換算法小提示 -->
+        <div class="text-xs text-center font-semibold text-[#1e3a5f] bg-blue-50/70 border border-blue-100 rounded-xl py-2 px-2.5">
+          1 記功＝3 支 ｜ 1 大功＝10 支 ｜ 全國模範警察＝20 支
+        </div>
+
+        <!-- 考績甲等開關 -->
+        <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer select-none min-w-0">
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-slate-800">以後每年考績都拿甲等（+3分/年）</div>
+            <div id="futureEvalHint" class="text-xs text-slate-500 mt-0.5">目前設定：甲等 +3 分／年</div>
+          </div>
+          <input id="futureEvalIsA" type="checkbox" checked class="w-5 h-5 rounded accent-[#1e3a5f] shrink-0" />
+        </label>
+      </div>
+
+      <hr class="border-slate-100" />
+
+      <!-- 第 3 步：前 5 年每年拿了幾支？ -->
+      <div class="space-y-2.5 min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-[#1e3a5f] text-white text-xs font-extrabold flex items-center justify-center shrink-0">3</span>
+          <h2 class="text-base font-extrabold text-slate-900">前 5 年每年拿了幾支？</h2>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed bg-amber-50/80 border border-amber-200/80 rounded-xl p-2.5">
+          嘉獎和考績滿 5 年會砍半扣回來。填同職等（同序列）近幾年的嘉獎，沒升到現職的年份直接打勾跳過。
+        </p>
+
+        <!-- 動態 5 列容器 -->
+        <div id="pastList" class="space-y-2 min-w-0"></div>
+      </div>
+
+      <!-- 選填折疊面板：加分招數模擬 -->
+      <details id="bonusPanel" class="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden min-w-0">
+        <summary class="p-3.5 min-h-[48px] cursor-pointer flex items-center justify-between gap-2 select-none hover:bg-slate-100/70 transition">
+          <span class="text-sm font-extrabold text-[#1e3a5f]">＋ 加分招數模擬（外語／學歷／獎章／刑責區／訓練）</span>
+          <svg class="chevron-icon w-5 h-5 text-slate-500 transition-transform shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </summary>
+
+        <div class="p-3.5 pt-1 space-y-3.5 border-t border-slate-200/70 bg-white min-w-0">
+
+          <!-- 1. 考外語檢定 -->
+          <div class="space-y-1.5 min-w-0">
+            <div class="text-xs font-extrabold text-slate-800">1. 考外語檢定（5 年後自動到期扣回）</div>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="bonusLangPts" class="col-span-7 min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800">
+                <option value="0">無 (+0)</option>
+                <option value="1">A2 初級 (+1)</option>
+                <option value="2">B1 中級 (+2)</option>
+                <option value="3">B2 多益785 (+3)</option>
+                <option value="4">C1 高級 (+4)</option>
+              </select>
+              <select id="bonusLangYear" class="col-span-5 min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 future-year-sel"></select>
+            </div>
+          </div>
+
+          <!-- 2. 補學歷 -->
+          <div class="space-y-1.5 min-w-0">
+            <div class="text-xs font-extrabold text-slate-800">2. 補學歷（終身不扣）</div>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="bonusEduPts" class="col-span-7 min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800">
+                <option value="0">不變 (+0)</option>
+                <option value="2">補大學 (+2)</option>
+                <option value="4">直攻碩士 (+4)</option>
+              </select>
+              <select id="bonusEduYear" class="col-span-5 min-h-[44px] rounded-xl border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 future-year-sel"></select>
+            </div>
+          </div>
+
+          <!-- 3. 滿 10 年警察獎章 -->
+          <div class="space-y-1.5 min-w-0">
+            <div class="text-xs font-extrabold text-slate-800">3. 滿 10 年警察獎章（+2 分，滿 5 年亦減半）</div>
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <label class="flex items-center gap-2 text-sm font-semibold text-slate-800 cursor-pointer">
+                <input id="bonusMedalOn" type="checkbox" class="w-5 h-5 rounded accent-[#1e3a5f]" />
+                領到獎章 (+2 分)
+              </label>
+              <select id="bonusMedalYear" class="min-h-[40px] rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 future-year-sel"></select>
+            </div>
+          </div>
+
+          <!-- 4. 額外加分年資 -->
+          <div class="space-y-1.5 min-w-0">
+            <div class="text-xs font-extrabold text-slate-800">4. 額外加分年資（終身不減半）</div>
+            <select id="bonusExtraSen" class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-800">
+              <option value="0">無 (+0/年)</option>
+              <option value="0.6">代理小隊長 (+0.6/年)</option>
+              <option value="1">一般警勤或刑責區 (+1/年)</option>
+              <option value="2">繁雜警勤或刑責區 (+2/年)</option>
+            </select>
+          </div>
+
+          <!-- 5. 訓練進修補分與防掉分 -->
+          <div class="space-y-2 pt-1 min-w-0">
+            <div class="text-xs font-extrabold text-slate-800">5. 訓練進修補分與防掉分</div>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input id="bonusTrainFill" type="checkbox" checked class="w-5 h-5 mt-0.5 rounded accent-[#1e3a5f] shrink-0" />
+              <span id="lblTrainFill" class="text-xs font-semibold text-slate-800 leading-relaxed">明年（116年）統籌訓練補滿上限 (+1 分)</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input id="bonusTrainKeep" type="checkbox" checked class="w-5 h-5 mt-0.5 rounded accent-[#1e3a5f] shrink-0" />
+              <span class="text-xs font-semibold text-slate-800 leading-relaxed">119 年前有補訓 35 小時（避免 113 年舊訓練過期掉 1 分）</span>
+            </label>
+          </div>
+
+        </div>
+      </details>
+    </section>
+
+    <!-- ================= 區塊 2｜未來 8 年分數走勢 & 倒扣轉折點 ================= -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-4 min-w-0">
+      <h2 class="text-base font-extrabold text-slate-900">未來 8 年分數走勢 &amp; 倒扣轉折點</h2>
+
+      <!-- 2 張重點大卡（並排） -->
+      <div class="grid grid-cols-2 gap-2.5 min-w-0">
+        <!-- 卡 1：突破目標分年份 -->
+        <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 min-w-0">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-bold text-emerald-800">突破目標分</span>
+            <div class="flex items-center gap-0.5">
+              <input id="targetScore" type="number" inputmode="numeric" value="110" min="10" max="300"
+                class="w-12 h-6 rounded bg-white border border-emerald-300 text-center text-xs font-extrabold text-emerald-900 focus:outline-none" />
+              <span class="text-[11px] font-bold text-emerald-800">分</span>
+            </div>
+          </div>
+          <div id="cardGoalMain" class="text-lg font-extrabold text-emerald-700 mt-1.5 leading-tight">民國 122 年</div>
+          <div id="cardGoalSub" class="text-[11px] font-semibold text-emerald-700/80 mt-0.5">達標（115.45 分）</div>
+        </div>
+
+        <!-- 卡 2：倒扣最兇的一年 -->
+        <div class="rounded-xl bg-red-50/70 border border-red-200 p-3 min-w-0">
+          <div class="text-[11px] font-bold text-red-800">倒扣最兇的一年</div>
+          <div id="cardWorstMain" class="text-lg font-extrabold text-red-600 mt-1.5 leading-tight">民國 120 年</div>
+          <div id="cardWorstSub" class="text-[11px] font-semibold text-red-700/80 mt-0.5">倒扣 -7.15 分</div>
+        </div>
+      </div>
+
+      <!-- Chart.js 組合圖 -->
+      <div class="relative h-60 w-full min-w-0">
+        <canvas id="trendChart"></canvas>
+      </div>
+
+      <!-- 逐年明細表（4 欄手機好讀） -->
+      <div class="space-y-2 min-w-0">
+        <div class="text-xs font-bold text-[#1e3a5f] bg-blue-50/70 rounded-lg px-3 py-1.5">
+          👆 點任一年份，直接算那年考警佐班要考幾分
+        </div>
+        <div class="overflow-hidden rounded-xl border border-slate-200">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 text-xs border-b border-slate-200">
+                <th class="py-2.5 px-2.5 text-left font-bold">年度</th>
+                <th class="py-2.5 px-2 text-right font-bold">今年加</th>
+                <th class="py-2.5 px-2 text-right font-bold text-red-600">倒扣</th>
+                <th class="py-2.5 px-2.5 text-right font-bold text-[#1e3a5f]">總分</th>
+              </tr>
+            </thead>
+            <tbody id="yearlyTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 區塊 3｜警佐班落點試算（筆試 50% ＋ 資績 50%） ================= -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-4 min-w-0">
+      <h2 class="text-base font-extrabold text-slate-900">警佐班落點試算（筆試 50% ＋ 資績 50%）</h2>
+
+      <!-- 類別大切換鈕 -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200">
+        <button type="button" data-cat="1" class="cat-btn min-h-[44px] rounded-lg text-sm font-extrabold transition">
+          警佐班第 1 類（佐一）
+        </button>
+        <button type="button" data-cat="3" class="cat-btn min-h-[44px] rounded-lg text-sm font-extrabold transition">
+          警佐班第 3 類（佐三）
+        </button>
+      </div>
+
+      <!-- 參考年度基數下拉選單 -->
+      <div class="space-y-2 min-w-0">
+        <label for="benchSelect" class="block text-xs font-bold text-slate-700">參考歷年錄取基數</label>
+        <select id="benchSelect" class="w-full min-h-[46px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 focus:outline-none focus:border-[#1e3a5f]"></select>
+
+        <!-- 自訂 3 欄 -->
+        <div id="customBenchBox" class="hidden grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="min-w-0">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">最高筆試</label>
+            <input id="customMaxExam" type="number" inputmode="decimal" step="0.01" value="325.47" class="w-full h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm font-bold" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">最高資績</label>
+            <input id="customMaxScore" type="number" inputmode="decimal" step="0.01" value="201.40" class="w-full h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm font-bold" />
+          </div>
+          <div class="min-w-0">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">錄取門檻</label>
+            <input id="customCutoff" type="number" inputmode="decimal" step="0.01" value="69.19" class="w-full h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm font-bold" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 報考年份選擇器 ＋ 12 月截算差 -->
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <label for="simYearSelect" class="text-sm font-bold text-slate-800">打算哪一年去考？</label>
+          <select id="simYearSelect" class="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-extrabold text-[#1e3a5f]"></select>
+        </div>
+        <label class="flex items-start gap-2 cursor-pointer select-none">
+          <input id="deductDecDiff" type="checkbox" checked class="w-4 h-4 mt-0.5 rounded accent-[#1e3a5f] shrink-0" />
+          <span class="text-xs text-slate-700 leading-relaxed">
+            <strong id="lblDecDiff">扣掉 12 月截算差（約 -0.93 分）</strong>
+            <span class="block text-[11px] text-slate-500">警佐班只算到前一年 11/30，會比年度積分少約 1 個月。</span>
+          </span>
+        </label>
+      </div>
+
+      <!-- 筆試分數拉桿 -->
+      <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/80 space-y-2.5 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-sm font-extrabold text-[#1e3a5f]">模擬筆試分數</span>
+          <span class="text-sm font-extrabold text-[#1e3a5f]">
+            4 科總分 <span id="examScoreTxt">280</span> 分
+            <span class="text-xs font-semibold text-slate-600">（平均每科 <span id="examAvgTxt">70.0</span> 分）</span>
+          </span>
+        </div>
+        <input id="examSlider" type="range" min="200" max="330" step="1" value="280" class="w-full cursor-pointer" />
+        <div class="flex justify-between text-[11px] text-slate-500 font-medium">
+          <span>200分</span><span>260分</span><span>300分</span><span>330分</span>
+        </div>
+      </div>
+
+      <!-- 超大結果面板（50% + 50% 拆解） -->
+      <div class="rounded-2xl border-2 border-slate-200 p-4 space-y-3.5 bg-slate-50/40 min-w-0">
+        <!-- 藍色條：筆試實拿 -->
+        <div class="space-y-1">
+          <div class="flex items-baseline justify-between text-xs">
+            <span class="font-bold text-blue-800">筆試實拿（滿 50）</span>
+            <span class="text-base font-extrabold text-blue-700"><span id="resATxt">0.00</span> 分</span>
+          </div>
+          <div class="h-3.5 w-full bg-slate-200 rounded-full overflow-hidden">
+            <div id="barA" class="h-full bg-blue-600 rounded-full transition-all duration-200" style="width: 0%"></div>
+          </div>
+          <div id="resAFormula" class="text-[11px] text-slate-500 text-right">280 ÷ 325.47 × 50</div>
+        </div>
+
+        <!-- 橘色條：資績實拿 -->
+        <div class="space-y-1">
+          <div class="flex items-baseline justify-between text-xs">
+            <span class="font-bold text-orange-700">資績實拿（滿 50）</span>
+            <span class="text-base font-extrabold text-orange-600"><span id="resBTxt">0.00</span> 分</span>
+          </div>
+          <div class="h-3.5 w-full bg-slate-200 rounded-full overflow-hidden">
+            <div id="barB" class="h-full bg-orange-500 rounded-full transition-all duration-200" style="width: 0%"></div>
+          </div>
+          <div id="resBFormula" class="text-[11px] text-slate-500 text-right">91.57 ÷ 201.40 × 50</div>
+        </div>
+
+        <!-- 醒目判定橫幅 -->
+        <div id="verdictBanner" class="rounded-xl p-3.5 border space-y-1">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span>你的總分 <strong id="resTotalTxt" class="text-base">--</strong></span>
+            <span>錄取門檻 <strong id="resCutoffTxt" class="text-base">--</strong></span>
+          </div>
+          <div id="verdictMsg" class="text-sm font-extrabold leading-snug pt-0.5">--</div>
+        </div>
+      </div>
+
+      <!-- 精簡「筆試 × 資績」速查小表（5×5） -->
+      <div class="space-y-2 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-extrabold text-slate-800">筆試 × 資績 速查表（點任一格套用筆試）</h3>
+          <div class="flex items-center gap-2 text-[11px] text-slate-600 shrink-0">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-emerald-200 inline-block"></span>正取</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-200 inline-block"></span>差3分內</span>
+          </div>
+        </div>
+        <div class="overflow-hidden rounded-xl border border-slate-200">
+          <table class="w-full text-center text-xs border-collapse">
+            <thead id="matrixHead" class="bg-slate-100 text-slate-700 border-b border-slate-200"></thead>
+            <tbody id="matrixBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 區塊 4｜頁尾透明提醒 ================= -->
+    <footer class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 text-xs text-slate-500 space-y-1.5 leading-relaxed min-w-0">
+      <div class="font-bold text-slate-700">透明提醒</div>
+      <p>1. 純前端本機瀏覽器運算，不蒐集或上傳任何輸入資料；歷年錄取分數為公開考情彙整，實際規定與成績請以中央警察大學簡章及服務機關人事室核定為準。</p>
+      <p>2. 歷年最高筆試、最高資績與正取門檻係彙整自公開考情資料（非警大官方公告）；116 年起試題計分改制（複選不倒扣至負分），後續年度最高筆試分母可能上移，實際請以警大簡章與放榜公告為準。</p>
+    </footer>
+
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'police_merit_simple_v2';
+    const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    const fmt = (n) => r2(n).toFixed(2);
+
+    // 內建 112–115 歷年基數
+    const BENCHMARKS = {
+      1: [
+        { id: '115', label: '115 年最嚴格（門檻 69.19）', maxExam: 325.47, maxScore: 201.40, cutoff: 69.19 },
+        { id: 'avg', label: '近 4 年平均（門檻 62.68）', maxExam: 314.35, maxScore: 203.49, cutoff: 62.68 },
+        { id: '114', label: '114 年 45 期（門檻 64.47）', maxExam: 305.14, maxScore: 210.45, cutoff: 64.47 },
+        { id: '113', label: '113 年 44 期（門檻 59.14）', maxExam: 303.87, maxScore: 192.15, cutoff: 59.14 },
+        { id: '112', label: '112 年 43 期（門檻 57.90）', maxExam: 322.93, maxScore: 209.96, cutoff: 57.90 },
+        { id: 'custom', label: '自己填最新年度基數', maxExam: 325.47, maxScore: 201.40, cutoff: 69.19 }
+      ],
+      3: [
+        { id: '115', label: '115 年最嚴格（門檻 72.48）', maxExam: 315.66, maxScore: 220.50, cutoff: 72.48 },
+        { id: 'avg', label: '近 3 年平均（門檻 70.35）', maxExam: 305.60, maxScore: 200.87, cutoff: 70.35 },
+        { id: '114', label: '114 年 45 期（門檻 67.46）', maxExam: 296.00, maxScore: 209.36, cutoff: 67.46 },
+        { id: '113', label: '113 年 44 期（門檻 71.12）', maxExam: 305.13, maxScore: 172.75, cutoff: 71.12 },
+        { id: 'custom', label: '自己填最新年度基數', maxExam: 315.66, maxScore: 220.50, cutoff: 72.48 }
+      ]
+    };
+
+    // 預設試玩範例（116~122 精準算出 58.00 / 72.20 / 83.00 / 92.50 / 99.55 / 107.75 / 115.45）
+    function getDemoState() {
+      return {
+        baseYear: 115,
+        currentTotal: 43.80,
+        thisYearMerits: 90,
+        futureMerits: 100,
+        futureEvalIsA: true,
+        // 順序：前 1 年(114)、前 2 年(113)、前 3 年(112)、前 4 年(111)、前 5 年(110)
+        past: [
+          { merits: 113, evalIsA: true, notInRole: false },
+          { merits: 64,  evalIsA: true, notInRole: false },
+          { merits: 38,  evalIsA: true, notInRole: false },
+          { merits: 0,   evalIsA: true, notInRole: true  },
+          { merits: 0,   evalIsA: true, notInRole: true  }
+        ],
+        bonus: {
+          langPts: 0, langYear: 117,
+          eduPts: 0, eduYear: 119,
+          medalOn: false, medalYear: 119,
+          extraSen: 0,
+          trainFill: true,
+          trainKeep: true
+        },
+        targetScore: 110,
+        sim: {
+          cat: 1,
+          benchId: '115',
+          year: 119,
+          deductDec: true,
+          examScore: 280,
+          customMaxExam: 325.47,
+          customMaxScore: 201.40,
+          customCutoff: 69.19
+        }
+      };
+    }
+
+    function getEmptyState() {
+      return {
+        baseYear: 115,
+        currentTotal: 0,
+        thisYearMerits: 0,
+        futureMerits: 60,
+        futureEvalIsA: true,
+        past: [
+          { merits: 0, evalIsA: true, notInRole: false },
+          { merits: 0, evalIsA: true, notInRole: false },
+          { merits: 0, evalIsA: true, notInRole: false },
+          { merits: 0, evalIsA: true, notInRole: false },
+          { merits: 0, evalIsA: true, notInRole: false }
+        ],
+        bonus: {
+          langPts: 0, langYear: 117,
+          eduPts: 0, eduYear: 119,
+          medalOn: false, medalYear: 119,
+          extraSen: 0,
+          trainFill: false,
+          trainKeep: true
+        },
+        targetScore: 110,
+        sim: {
+          cat: 1,
+          benchId: '115',
+          year: 119,
+          deductDec: true,
+          examScore: 280,
+          customMaxExam: 325.47,
+          customMaxScore: 201.40,
+          customCutoff: 69.19
+        }
+      };
+    }
+
+    let state = loadState();
+    let trendChart = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.baseYear && Array.isArray(parsed.past) && parsed.past.length === 5) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return getDemoState();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._tid);
+      t._tid = setTimeout(() => t.classList.add('hidden'), 1800);
+    }
+
+    // =========================================================================
+    // 核心數學引擎（嚴格驗證 115~122 誤差 0.00）
+    // =========================================================================
+    function calculateTimeline(s) {
+      const Y = Number(s.baseYear);
+      const historyMap = {};
+
+      // 前 1~5 年：i=0 對應 Y-1 (114), i=4 對應 Y-5 (110)
+      for (let i = 0; i < 5; i++) {
+        const calYear = Y - 1 - i;
+        const p = s.past[i];
+        if (p.notInRole) {
+          historyMap[calYear] = 0;
+        } else {
+          const evalPts = p.evalIsA ? 3 : 2;
+          historyMap[calYear] = r2(evalPts + (Number(p.merits) || 0) * 0.1);
+        }
+      }
+
+      const rows = [];
+      let total = r2(Number(s.currentTotal) || 0);
+      rows.push({
+        year: Y, isBase: true, add: 0, deduct: 0, halfDeduct: 0, expireDeduct: 0,
+        total, meritsUsed: 0, tags: [], deductNote: ''
+      });
+
+      let firstHalfFound = false;
+
+      for (let step = 1; step <= 8; step++) {
+        const sysYear = Y + step;    // 系統年度 116..123
+        const calYear = sysYear - 1; // 對應日曆年 115..122
+
+        const merits = (calYear === Y) ? (Number(s.thisYearMerits) || 0) : (Number(s.futureMerits) || 0);
+        const evalPts = s.futureEvalIsA ? 3 : 2;
+        const rewardPts = r2(merits * 0.1);
+        const extraSen = Number(s.bonus.extraSen) || 0;
+
+        let oneTimeAdd = 0;
+        let medalPts = 0;
+        const tags = [];
+        const deductReasons = [];
+
+        // 訓練補滿 (+1) 於明年 (Y+1)
+        if (s.bonus.trainFill && sysYear === Y + 1) {
+          oneTimeAdd = r2(oneTimeAdd + 1);
+        }
+        // 外語生效
+        const langPts = Number(s.bonus.langPts) || 0;
+        if (langPts > 0 && sysYear === Number(s.bonus.langYear)) {
+          oneTimeAdd = r2(oneTimeAdd + langPts);
+          tags.push({ text: `外語+${langPts}`, cls: 'bg-blue-100 text-blue-700' });
+        }
+        // 學歷生效
+        const eduPts = Number(s.bonus.eduPts) || 0;
+        if (eduPts > 0 && sysYear === Number(s.bonus.eduYear)) {
+          oneTimeAdd = r2(oneTimeAdd + eduPts);
+          tags.push({ text: `學歷+${eduPts}`, cls: 'bg-indigo-100 text-indigo-700' });
+        }
+        // 10 年獎章生效（5 年後同樣減半）
+        if (s.bonus.medalOn && sysYear === Number(s.bonus.medalYear)) {
+          medalPts = 2;
+          oneTimeAdd = r2(oneTimeAdd + 2);
+          tags.push({ text: '獎章入帳', cls: 'bg-emerald-100 text-emerald-700' });
+        }
+
+        // 紀錄本年度可供 6 年後減半之基數
+        historyMap[calYear] = r2(evalPts + rewardPts + medalPts);
+
+        const add = r2(1.2 + extraSen + evalPts + rewardPts + oneTimeAdd);
+
+        // 第 6 年減半倒扣（對象為 sysYear - 6）
+        const halfTargetYear = sysYear - 6;
+        let halfDeduct = 0;
+        if (historyMap[halfTargetYear] > 0) {
+          halfDeduct = r2(-0.5 * historyMap[halfTargetYear]);
+          deductReasons.push(`${halfTargetYear}年減半 ${fmt(halfDeduct)}`);
+          if (!firstHalfFound) {
+            firstHalfFound = true;
+            tags.push({ text: '首次減半', cls: 'bg-amber-100 text-amber-800' });
+          }
+        }
+
+        // 外語 5 年到期扣回
+        let expireDeduct = 0;
+        if (langPts > 0 && sysYear === Number(s.bonus.langYear) + 5) {
+          expireDeduct = r2(expireDeduct - langPts);
+          deductReasons.push(`外語到期 -${fmt(langPts)}`);
+          tags.push({ text: '外語到期', cls: 'bg-orange-100 text-orange-800' });
+        }
+
+        // 119 年舊訓練過期掉 1 分（若未勾選補訓）
+        if (!s.bonus.trainKeep && sysYear === 119) {
+          expireDeduct = r2(expireDeduct - 1);
+          deductReasons.push('訓練過期 -1.00');
+          tags.push({ text: '訓練過期', cls: 'bg-red-100 text-red-700' });
+        }
+
+        const deduct = r2(halfDeduct + expireDeduct);
+        total = r2(total + add + deduct);
+
+        rows.push({
+          year: sysYear, isBase: false, add, deduct, halfDeduct, expireDeduct,
+          total, meritsUsed: merits, tags,
+          deductNote: deductReasons.length ? deductReasons.join('、') : '無倒扣'
+        });
+      }
+
+      // 標註最大倒扣年
+      let worst = null;
+      rows.slice(1).forEach(r => {
+        if (r.deduct < 0 && (!worst || r.deduct < worst.deduct)) worst = r;
+      });
+      if (worst) {
+        worst.tags.push({ text: '最大倒扣', cls: 'bg-red-100 text-red-700' });
+      }
+
+      return { rows, worst };
+    }
+
+    function getCurrentBench() {
+      const list = BENCHMARKS[state.sim.cat];
+      if (state.sim.benchId === 'custom') {
+        return {
+          maxExam: Math.max(1, Number(state.sim.customMaxExam) || 325.47),
+          maxScore: Math.max(1, Number(state.sim.customMaxScore) || 201.40),
+          cutoff: Math.max(0, Number(state.sim.customCutoff) || 69.19)
+        };
+      }
+      return list.find(b => b.id === state.sim.benchId) || list[0];
+    }
+
+    // =========================================================================
+    // 動態表單產生與同步
+    // =========================================================================
+    function populateYearSelects() {
+      const Y = Number(state.baseYear);
+      const html = Array.from({ length: 8 }, (_, k) => `<option value="${Y + 1 + k}">${Y + 1 + k} 年</option>`).join('');
+      document.querySelectorAll('.future-year-sel').forEach(sel => {
+        const cur = Number(sel.value);
+        sel.innerHTML = html;
+        if (cur >= Y + 1 && cur <= Y + 8) sel.value = String(cur);
+      });
+
+      const simSel = document.getElementById('simYearSelect');
+      simSel.innerHTML = html;
+      if (state.sim.year < Y + 1 || state.sim.year > Y + 8) state.sim.year = Y + 4;
+      simSel.value = String(state.sim.year);
+    }
+
+    function populateBenchSelect() {
+      const list = BENCHMARKS[state.sim.cat];
+      const sel = document.getElementById('benchSelect');
+      sel.innerHTML = list.map(b => `<option value="${b.id}">${b.label}</option>`).join('');
+      if (!list.some(b => b.id === state.sim.benchId)) state.sim.benchId = list[0].id;
+      sel.value = state.sim.benchId;
+    }
+
+    function renderPastInputs() {
+      const Y = Number(state.baseYear);
+      const box = document.getElementById('pastList');
+      box.innerHTML = state.past.map((p, i) => {
+        const calYear = Y - 1 - i;
+        const deductYear = calYear + 6;
+        const pts = p.notInRole ? 0 : r2(((p.evalIsA ? 3 : 2) + (Number(p.merits) || 0) * 0.1) * 0.5);
+        const hint = p.notInRole
+          ? `未任現職，${deductYear} 年不倒扣`
+          : `→ ${deductYear} 年扣 -${fmt(pts)} 分`;
+
+        return `
+          <div class="p-2.5 rounded-xl border transition min-w-0 ${p.notInRole ? 'bg-slate-100/70 border-slate-200 opacity-70' : 'bg-slate-50 border-slate-200'}">
+            <div class="flex items-center justify-between gap-1.5 min-w-0">
+              <span class="text-sm font-extrabold text-slate-800 whitespace-nowrap w-12 shrink-0">${calYear}年</span>
+
+              <div class="flex items-center gap-1 flex-1 min-w-0">
+                <input data-pi="${i}" data-pf="merits" type="number" inputmode="numeric" min="0" max="400" value="${p.merits}" ${p.notInRole ? 'disabled' : ''}
+                  class="w-full min-w-[56px] max-w-[82px] h-10 rounded-lg border border-slate-300 bg-white px-2 text-center font-extrabold text-slate-900 disabled:bg-slate-100 disabled:text-slate-400" />
+                <span class="text-xs font-bold text-slate-500 shrink-0">支</span>
+              </div>
+
+              <button type="button" data-pi="${i}" data-pf="eval" ${p.notInRole ? 'disabled' : ''}
+                class="h-10 w-10 rounded-lg font-extrabold text-sm border shrink-0 transition ${
+                  p.notInRole ? 'bg-slate-200 text-slate-400 border-slate-300' :
+                  p.evalIsA ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'bg-amber-100 text-amber-800 border-amber-300'
+                }">
+                ${p.evalIsA ? '甲' : '乙'}
+              </button>
+
+              <label class="flex items-center gap-1 text-xs font-bold text-slate-600 whitespace-nowrap cursor-pointer shrink-0 pl-1">
+                <input data-pi="${i}" data-pf="skip" type="checkbox" ${p.notInRole ? 'checked' : ''} class="w-4 h-4 rounded accent-slate-600" />
+                未任現職
+              </label>
+            </div>
+            <div id="pastHint${i}" class="text-[11px] font-bold mt-1.5 text-right ${p.notInRole ? 'text-slate-400' : 'text-red-600'}">
+              ${hint}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('input[data-pf="merits"]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const i = Number(inp.dataset.pi);
+          state.past[i].merits = Math.max(0, Number(inp.value) || 0);
+          saveState();
+          updatePastHintOnly(i);
+          renderResults();
+        });
+      });
+      box.querySelectorAll('button[data-pf="eval"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.pi);
+          state.past[i].evalIsA = !state.past[i].evalIsA;
+          saveState();
+          renderPastInputs();
+          renderResults();
+        });
+      });
+      box.querySelectorAll('input[data-pf="skip"]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const i = Number(chk.dataset.pi);
+          state.past[i].notInRole = chk.checked;
+          saveState();
+          renderPastInputs();
+          renderResults();
+        });
+      });
+    }
+
+    function updatePastHintOnly(i) {
+      const Y = Number(state.baseYear);
+      const calYear = Y - 1 - i;
+      const p = state.past[i];
+      const el = document.getElementById(`pastHint${i}`);
+      if (!el) return;
+      if (p.notInRole) {
+        el.textContent = `未任現職，${calYear + 6} 年不倒扣`;
+      } else {
+        const pts = r2(((p.evalIsA ? 3 : 2) + (Number(p.merits) || 0) * 0.1) * 0.5);
+        el.textContent = `→ ${calYear + 6} 年扣 -${fmt(pts)} 分`;
+      }
+    }
+
+    function syncInputsFromState() {
+      document.getElementById('currentTotal').value = r2(state.currentTotal).toFixed(2);
+      document.getElementById('baseYear').value = String(state.baseYear);
+      document.getElementById('thisYearMerits').value = String(state.thisYearMerits);
+      document.getElementById('futureMeritsInput').value = String(state.futureMerits);
+      document.getElementById('futureMeritsSlider').value = String(Math.min(200, Math.max(20, state.futureMerits)));
+      document.getElementById('futureEvalIsA').checked = !!state.futureEvalIsA;
+
+      populateYearSelects();
+      document.getElementById('bonusLangPts').value = String(state.bonus.langPts);
+      document.getElementById('bonusLangYear').value = String(state.bonus.langYear);
+      document.getElementById('bonusEduPts').value = String(state.bonus.eduPts);
+      document.getElementById('bonusEduYear').value = String(state.bonus.eduYear);
+      document.getElementById('bonusMedalOn').checked = !!state.bonus.medalOn;
+      document.getElementById('bonusMedalYear').value = String(state.bonus.medalYear);
+      document.getElementById('bonusExtraSen').value = String(state.bonus.extraSen);
+      document.getElementById('bonusTrainFill').checked = !!state.bonus.trainFill;
+      document.getElementById('bonusTrainKeep').checked = !!state.bonus.trainKeep;
+
+      document.getElementById('targetScore').value = String(state.targetScore);
+
+      populateBenchSelect();
+      document.getElementById('simYearSelect').value = String(state.sim.year);
+      document.getElementById('deductDecDiff').checked = !!state.sim.deductDec;
+      document.getElementById('examSlider').value = String(state.sim.examScore);
+      document.getElementById('customMaxExam').value = String(state.sim.customMaxExam);
+      document.getElementById('customMaxScore').value = String(state.sim.customMaxScore);
+      document.getElementById('customCutoff').value = String(state.sim.customCutoff);
+
+      renderPastInputs();
+      renderResults();
+    }
+
+    // =========================================================================
+    // 主渲染：更新文字、圖表、明細表、警佐班落點與速查表
+    // =========================================================================
+    function renderResults() {
+      const Y = Number(state.baseYear);
+      document.getElementById('lblThisYear').textContent = `今年（${Y} 年）預計共拿幾支`;
+      document.getElementById('lblTrainFill').textContent = `明年（${Y + 1} 年）統籌訓練補滿上限 (+1 分)`;
+      document.getElementById('futureEvalHint').textContent = state.futureEvalIsA
+        ? '目前設定：甲等 +3 分／年'
+        : '目前設定：乙等 +2 分／年';
+
+      // 類別鈕樣式
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        const active = Number(btn.dataset.cat) === state.sim.cat;
+        btn.className = `cat-btn min-h-[44px] rounded-lg text-sm font-extrabold transition ${
+          active ? 'bg-[#1e3a5f] text-white shadow-sm' : 'text-slate-600'
+        }`;
+      });
+      document.getElementById('customBenchBox').classList.toggle('hidden', state.sim.benchId !== 'custom');
+
+      const { rows, worst } = calculateTimeline(state);
+      const future = rows.slice(1);
+
+      // 重點卡 1：突破目標分
+      const target = Number(state.targetScore) || 110;
+      const hit = future.find(r => r.total >= target);
+      if (hit) {
+        document.getElementById('cardGoalMain').textContent = `民國 ${hit.year} 年`;
+        document.getElementById('cardGoalSub').textContent = `達標（${fmt(hit.total)} 分）`;
+      } else {
+        document.getElementById('cardGoalMain').textContent = '8 年內未達';
+        document.getElementById('cardGoalSub').textContent = `${future[future.length - 1].year} 年為 ${fmt(future[future.length - 1].total)} 分`;
+      }
+
+      // 重點卡 2：倒扣最兇
+      if (worst) {
+        document.getElementById('cardWorstMain').textContent = `民國 ${worst.year} 年`;
+        document.getElementById('cardWorstSub').textContent = `倒扣 ${fmt(worst.deduct)} 分`;
+      } else {
+        document.getElementById('cardWorstMain').textContent = '目前無倒扣';
+        document.getElementById('cardWorstSub').textContent = '尚未有滿 5 年紀錄';
+      }
+
+      renderChart(rows, target);
+      renderYearlyTable(future);
+      renderExamSimulator(future);
+    }
+
+    function renderChart(rows, target) {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(ctx, {
+        data: {
+          labels: rows.map(r => `${r.year}年`),
+          datasets: [
+            {
+              type: 'line',
+              label: '每年累積總分',
+              data: rows.map(r => r.total),
+              borderColor: '#1e3a5f',
+              backgroundColor: 'rgba(30,58,95,0.08)',
+              fill: true,
+              borderWidth: 3,
+              pointRadius: 3.5,
+              pointBackgroundColor: '#1e3a5f',
+              tension: 0.2,
+              order: 1
+            },
+            {
+              type: 'line',
+              label: `目標線 (${target}分)`,
+              data: rows.map(() => target),
+              borderColor: '#10b981',
+              borderDash: [5, 5],
+              borderWidth: 2,
+              pointRadius: 0,
+              order: 2
+            },
+            {
+              type: 'bar',
+              label: '當年倒扣',
+              data: rows.map(r => r.deduct),
+              backgroundColor: 'rgba(239,68,68,0.82)',
+              borderRadius: 4,
+              barPercentage: 0.55,
+              order: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0].dataIndex;
+                  const r = rows[idx];
+                  if (r.isBase) return '基準起算年度';
+                  return `今年加：+${fmt(r.add)} 分\n倒扣明細：${r.deductNote}`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: { grid: { color: '#e2e8f0' }, ticks: { font: { size: 11 } } },
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderYearlyTable(future) {
+      const tbody = document.getElementById('yearlyTbody');
+      tbody.innerHTML = future.map(r => {
+        const selected = r.year === Number(state.sim.year);
+        const badges = r.tags.map(t => `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${t.cls}">${t.text}</span>`).join(' ');
+        return `
+          <tr data-y="${r.year}" class="cursor-pointer transition ${selected ? 'bg-blue-50/90' : 'bg-white hover:bg-slate-50'}">
+            <td class="py-2.5 px-2.5 align-top">
+              <div class="font-extrabold ${selected ? 'text-[#1e3a5f]' : 'text-slate-800'}">${r.year} 年</div>
+              ${badges ? `<div class="flex flex-wrap gap-1 mt-1">${badges}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-2 text-right align-top font-semibold text-blue-700">+${fmt(r.add)}</td>
+            <td class="py-2.5 px-2 text-right align-top font-bold ${r.deduct < 0 ? 'text-red-600' : 'text-slate-400'}">
+              ${r.deduct < 0 ? fmt(r.deduct) : '0.00'}
+            </td>
+            <td class="py-2.5 px-2.5 text-right align-top font-extrabold text-[#1e3a5f]">${fmt(r.total)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', () => {
+          state.sim.year = Number(tr.dataset.y);
+          document.getElementById('simYearSelect').value = String(state.sim.year);
+          saveState();
+          renderResults();
+        });
+      });
+    }
+
+    function renderExamSimulator(future) {
+      const row = future.find(r => r.year === Number(state.sim.year)) || future[0];
+      const bench = getCurrentBench();
+      const decDiff = r2(0.10 + (row.meritsUsed * 0.1 / 12));
+      document.getElementById('lblDecDiff').textContent = `扣掉 12 月截算差（約 -${fmt(decDiff)} 分）`;
+
+      const usedScore = state.sim.deductDec ? r2(row.total - decDiff) : row.total;
+      const exam = Number(state.sim.examScore);
+
+      document.getElementById('examScoreTxt').textContent = exam;
+      document.getElementById('examAvgTxt').textContent = (exam / 4).toFixed(1);
+
+      const A = r2(Math.min(50, (exam / bench.maxExam) * 50));
+      const B = r2(Math.min(50, (usedScore / bench.maxScore) * 50));
+      const total = r2(A + B);
+      const diff = r2(total - bench.cutoff);
+
+      document.getElementById('resATxt').textContent = fmt(A);
+      document.getElementById('resBTxt').textContent = fmt(B);
+      document.getElementById('barA').style.width = `${(A / 50) * 100}%`;
+      document.getElementById('barB').style.width = `${(B / 50) * 100}%`;
+      document.getElementById('resAFormula').textContent = `${exam} ÷ ${bench.maxExam} × 50`;
+      document.getElementById('resBFormula').textContent = `${fmt(usedScore)} ÷ ${bench.maxScore} × 50`;
+      document.getElementById('resTotalTxt').textContent = fmt(total);
+      document.getElementById('resCutoffTxt').textContent = fmt(bench.cutoff);
+
+      const banner = document.getElementById('verdictBanner');
+      const msg = document.getElementById('verdictMsg');
+      const reqA = bench.cutoff - B;
+      const reqExam = (reqA / 50) * bench.maxExam;
+
+      if (diff >= 0) {
+        banner.className = 'rounded-xl p-3.5 border-2 border-emerald-500 bg-emerald-50 text-emerald-900 space-y-1';
+        msg.textContent = `🎉 超過正取線 +${fmt(diff)} 分！（穩過）`;
+      } else if (reqA > 50 || reqExam > bench.maxExam) {
+        const gapMax = r2(reqA - 50);
+        banner.className = 'rounded-xl p-3.5 border-2 border-red-400 bg-red-50 text-red-900 space-y-1';
+        msg.textContent = `⚠️ 資績還不夠，這年就算筆試考全國第 1 名也還差 ${fmt(gapMax)} 分，建議先累積積分或換年考！`;
+      } else {
+        banner.className = 'rounded-xl p-3.5 border-2 border-orange-300 bg-orange-50 text-orange-950 space-y-1';
+        msg.textContent = `還差 ${fmt(Math.abs(diff))} 分 → 筆試需考到 ${reqExam.toFixed(1)} 分（單科 ${(reqExam / 4).toFixed(1)} 分）`;
+      }
+
+      // 5x5 速查小表
+      const cols = [60, 80, 95, 110, 125];
+      const examRows = [240, 260, 280, 300, 315];
+
+      document.getElementById('matrixHead').innerHTML = `
+        <tr>
+          <th class="py-2 px-1.5 text-left font-bold">筆試＼資績</th>
+          ${cols.map(c => `<th class="py-2 px-1 font-extrabold">${c}</th>`).join('')}
+        </tr>
+      `;
+
+      const mBody = document.getElementById('matrixBody');
+      mBody.innerHTML = examRows.map(ex => {
+        const aVal = Math.min(50, (ex / bench.maxExam) * 50);
+        return `
+          <tr>
+            <td class="py-2 px-1.5 text-left font-extrabold text-slate-700 bg-slate-50">${ex}分</td>
+            ${cols.map(c => {
+              const bVal = Math.min(50, (c / bench.maxScore) * 50);
+              const tot = r2(aVal + bVal);
+              const d = tot - bench.cutoff;
+              const cls = d >= 0
+                ? 'bg-emerald-100/80 text-emerald-800 font-extrabold'
+                : d >= -3 ? 'bg-amber-100/80 text-amber-900 font-bold' : 'bg-white text-slate-500';
+              return `<td data-ex="${ex}" class="py-2 px-1 cursor-pointer border-l border-slate-100 ${cls}">${tot.toFixed(1)}</td>`;
+            }).join('')}
+          </tr>
+        `;
+      }).join('');
+
+      mBody.querySelectorAll('td[data-ex]').forEach(td => {
+        td.addEventListener('click', () => {
+          state.sim.examScore = Number(td.dataset.ex);
+          document.getElementById('examSlider').value = String(state.sim.examScore);
+          saveState();
+          renderResults();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 事件綁定
+    // =========================================================================
+    function bindEvents() {
+      document.getElementById('btnLoadDemo').addEventListener('click', () => {
+        state = getDemoState();
+        saveState();
+        syncInputsFromState();
+        showToast('已套用試玩範例');
+      });
+      document.getElementById('btnResetEmpty').addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        state = getEmptyState();
+        syncInputsFromState();
+        showToast('已清空，開始填自己的分數吧');
+      });
+
+      document.getElementById('currentTotal').addEventListener('input', e => {
+        state.currentTotal = Number(e.target.value) || 0;
+        saveState(); renderResults();
+      });
+      document.getElementById('baseYear').addEventListener('change', e => {
+        state.baseYear = Number(e.target.value);
+        populateYearSelects();
+        renderPastInputs();
+        saveState(); renderResults();
+      });
+
+      const setThisYear = (v) => {
+        state.thisYearMerits = Math.max(0, Math.min(400, Number(v) || 0));
+        document.getElementById('thisYearMerits').value = String(state.thisYearMerits);
+        saveState(); renderResults();
+      };
+      document.getElementById('thisYearMerits').addEventListener('input', e => setThisYear(e.target.value));
+      document.getElementById('btnThisMinus').addEventListener('click', () => setThisYear(state.thisYearMerits - 5));
+      document.getElementById('btnThisPlus').addEventListener('click', () => setThisYear(state.thisYearMerits + 5));
+
+      const setFuture = (v) => {
+        state.futureMerits = Math.max(0, Math.min(400, Number(v) || 0));
+        document.getElementById('futureMeritsInput').value = String(state.futureMerits);
+        document.getElementById('futureMeritsSlider').value = String(Math.min(200, Math.max(20, state.futureMerits)));
+        saveState(); renderResults();
+      };
+      document.getElementById('futureMeritsSlider').addEventListener('input', e => setFuture(e.target.value));
+      document.getElementById('futureMeritsInput').addEventListener('input', e => setFuture(e.target.value));
+      document.getElementById('futureEvalIsA').addEventListener('change', e => {
+        state.futureEvalIsA = e.target.checked;
+        saveState(); renderResults();
+      });
+
+      // 加分招數
+      const bindBonus = (id, key, isBool = false) => {
+        document.getElementById(id).addEventListener(isBool ? 'change' : 'input', e => {
+          state.bonus[key] = isBool ? e.target.checked : (Number(e.target.value) || 0);
+          saveState(); renderResults();
+        });
+      };
+      bindBonus('bonusLangPts', 'langPts');
+      bindBonus('bonusLangYear', 'langYear');
+      bindBonus('bonusEduPts', 'eduPts');
+      bindBonus('bonusEduYear', 'eduYear');
+      bindBonus('bonusMedalOn', 'medalOn', true);
+      bindBonus('bonusMedalYear', 'medalYear');
+      bindBonus('bonusExtraSen', 'extraSen');
+      bindBonus('bonusTrainFill', 'trainFill', true);
+      bindBonus('bonusTrainKeep', 'trainKeep', true);
+
+      document.getElementById('targetScore').addEventListener('input', e => {
+        state.targetScore = Number(e.target.value) || 110;
+        saveState(); renderResults();
+      });
+
+      // 警佐班模擬器
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sim.cat = Number(btn.dataset.cat);
+          populateBenchSelect();
+          saveState(); renderResults();
+        });
+      });
+      document.getElementById('benchSelect').addEventListener('change', e => {
+        state.sim.benchId = e.target.value;
+        saveState(); renderResults();
+      });
+      ['customMaxExam', 'customMaxScore', 'customCutoff'].forEach(id => {
+        document.getElementById(id).addEventListener('input', e => {
+          state.sim[id] = Number(e.target.value) || 0;
+          saveState(); renderResults();
+        });
+      });
+      document.getElementById('simYearSelect').addEventListener('change', e => {
+        state.sim.year = Number(e.target.value);
+        saveState(); renderResults();
+      });
+      document.getElementById('deductDecDiff').addEventListener('change', e => {
+        state.sim.deductDec = e.target.checked;
+        saveState(); renderResults();
+      });
+      document.getElementById('examSlider').addEventListener('input', e => {
+        state.sim.examScore = Number(e.target.value);
+        saveState(); renderResults();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      syncInputsFromState();
+      bindEvents();
+    });
+  </script>
+</body>
+</html>
