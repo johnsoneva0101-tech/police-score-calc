@@ -73,6 +73,9 @@
           清空重填
         </button>
       </div>
+      <button type="button" id="btnJumpExam" class="w-full min-h-[38px] mt-2 px-3 py-1.5 rounded-full bg-transparent border border-white/35 text-white text-sm font-semibold active:scale-[0.99] transition">
+        直接查落點 ↓
+      </button>
     </header>
 
     <!-- ================= 區塊 1｜照著填 3 步 ================= -->
@@ -308,7 +311,7 @@
     </section>
 
     <!-- ================= 區塊 3｜警佐班落點試算（筆試 50% ＋ 資績 50%） ================= -->
-    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-4 min-w-0">
+    <section id="examSection" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-4 min-w-0 scroll-mt-4">
       <h2 class="text-base font-extrabold text-slate-900">警佐班落點試算（筆試 50% ＋ 資績 50%）</h2>
 
       <!-- 類別大切換鈕 -->
@@ -345,6 +348,24 @@
 
       <!-- 報考年份選擇器 ＋ 12 月截算差 -->
       <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 min-w-0">
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200">
+          <button type="button" data-score-mode="auto" class="score-mode-btn min-h-[44px] px-1 rounded-lg text-sm font-extrabold whitespace-nowrap transition">
+            跟著前面自動算
+          </button>
+          <button type="button" data-score-mode="manual" class="score-mode-btn min-h-[44px] px-1 rounded-lg text-sm font-extrabold whitespace-nowrap transition">
+            直接自填資績
+          </button>
+        </div>
+        <div id="manualScoreBox" class="hidden space-y-1.5 min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <input id="manualScoreInput" type="number" inputmode="decimal" step="0.01" min="0" max="300" placeholder="例：108.15"
+              class="flex-1 min-w-0 min-h-[46px] rounded-xl border-2 border-[#1e3a5f]/30 bg-white px-3 font-extrabold text-[#1e3a5f] focus:outline-none focus:border-[#1e3a5f]" />
+            <button type="button" id="btnBringScore" class="shrink-0 min-h-[46px] px-3 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 active:bg-slate-100 whitespace-nowrap">
+              帶入目前年份數值
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">目前使用手動輸入值，不影響上方 8 年走勢。</p>
+        </div>
         <div class="flex items-center justify-between gap-2">
           <label for="simYearSelect" class="text-sm font-bold text-slate-800">打算哪一年去考？</label>
           <select id="simYearSelect" class="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-extrabold text-[#1e3a5f]"></select>
@@ -491,6 +512,8 @@
           benchId: '115',
           year: 119,
           deductDec: true,
+          scoreMode: 'auto',
+          manualScore: null,
           examScore: 280,
           customMaxExam: 325.47,
           customMaxScore: 201.40,
@@ -527,6 +550,8 @@
           benchId: '115',
           year: 119,
           deductDec: true,
+          scoreMode: 'auto',
+          manualScore: null,
           examScore: 280,
           customMaxExam: 325.47,
           customMaxScore: 201.40,
@@ -544,6 +569,9 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.baseYear && Array.isArray(parsed.past) && parsed.past.length === 5) {
+            parsed.sim = parsed.sim || {};
+            if (parsed.sim.scoreMode !== 'manual') parsed.sim.scoreMode = 'auto';
+            if (parsed.sim.manualScore === undefined) parsed.sim.manualScore = null;
             return parsed;
           }
         }
@@ -829,6 +857,8 @@
       populateBenchSelect();
       document.getElementById('simYearSelect').value = String(state.sim.year);
       document.getElementById('deductDecDiff').checked = !!state.sim.deductDec;
+      document.getElementById('manualScoreInput').value =
+        state.sim.manualScore === null || state.sim.manualScore === undefined ? '' : fmt(state.sim.manualScore);
       document.getElementById('examSlider').value = String(state.sim.examScore);
       document.getElementById('customMaxExam').value = String(state.sim.customMaxExam);
       document.getElementById('customMaxScore').value = String(state.sim.customMaxScore);
@@ -857,6 +887,16 @@
         }`;
       });
       document.getElementById('customBenchBox').classList.toggle('hidden', state.sim.benchId !== 'custom');
+
+      // 資績來源雙模式
+      const isManual = state.sim.scoreMode === 'manual';
+      document.querySelectorAll('.score-mode-btn').forEach(btn => {
+        const active = (btn.dataset.scoreMode === 'manual') === isManual;
+        btn.className = `score-mode-btn min-h-[44px] px-1 rounded-lg text-sm font-extrabold whitespace-nowrap transition ${
+          active ? 'bg-[#1e3a5f] text-white shadow-sm' : 'text-slate-600'
+        }`;
+      });
+      document.getElementById('manualScoreBox').classList.toggle('hidden', !isManual);
 
       const { rows, worst } = calculateTimeline(state);
       const future = rows.slice(1);
@@ -988,7 +1028,10 @@
       const decDiff = r2(0.10 + (row.meritsUsed * 0.1 / 12));
       document.getElementById('lblDecDiff').textContent = `扣掉 12 月截算差（約 -${fmt(decDiff)} 分）`;
 
-      const usedScore = state.sim.deductDec ? r2(row.total - decDiff) : row.total;
+      const manualVal = state.sim.manualScore === null || state.sim.manualScore === undefined
+        ? 0 : Math.max(0, Math.min(300, Number(state.sim.manualScore) || 0));
+      const baseScore = state.sim.scoreMode === 'manual' ? manualVal : row.total;
+      const usedScore = state.sim.deductDec ? r2(baseScore - decDiff) : r2(baseScore);
       const exam = Number(state.sim.examScore);
 
       document.getElementById('examScoreTxt').textContent = exam;
@@ -1157,6 +1200,38 @@
       });
       document.getElementById('simYearSelect').addEventListener('change', e => {
         state.sim.year = Number(e.target.value);
+        saveState(); renderResults();
+      });
+      document.getElementById('btnJumpExam').addEventListener('click', () => {
+        document.getElementById('examSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      document.querySelectorAll('.score-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sim.scoreMode = btn.dataset.scoreMode;
+          if (state.sim.scoreMode === 'manual') {
+            // 手動值多半已是結算分數，預設取消 12 月截算差避免重複扣
+            state.sim.deductDec = false;
+            document.getElementById('deductDecDiff').checked = false;
+          }
+          saveState(); renderResults();
+        });
+      });
+      document.getElementById('manualScoreInput').addEventListener('input', e => {
+        const v = e.target.value.trim();
+        state.sim.manualScore = v === '' ? null : Math.max(0, Math.min(300, Number(v) || 0));
+        saveState(); renderResults();
+      });
+      document.getElementById('manualScoreInput').addEventListener('change', e => {
+        if (state.sim.manualScore !== null && state.sim.manualScore !== undefined) {
+          e.target.value = fmt(state.sim.manualScore);
+        }
+      });
+      document.getElementById('btnBringScore').addEventListener('click', () => {
+        const { rows } = calculateTimeline(state);
+        const futureRows = rows.slice(1);
+        const row = futureRows.find(r => r.year === Number(state.sim.year)) || futureRows[0];
+        state.sim.manualScore = r2(row.total);
+        document.getElementById('manualScoreInput').value = fmt(state.sim.manualScore);
         saveState(); renderResults();
       });
       document.getElementById('deductDecDiff').addEventListener('change', e => {
