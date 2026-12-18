@@ -240,7 +240,7 @@
             <div class="text-xs font-extrabold text-slate-800">5. 訓練進修補分與防掉分</div>
             <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
               <input id="bonusTrainFill" type="checkbox" checked class="w-5 h-5 mt-0.5 rounded accent-[#1e3a5f] shrink-0" />
-              <span id="lblTrainFill" class="text-xs font-semibold text-slate-800 leading-relaxed">明年（116年）統籌訓練補滿上限 (+1 分)</span>
+              <span id="lblTrainFill" class="text-xs font-semibold text-slate-800 leading-relaxed">次年（116年）補滿訓練進修上限 +1.00 分</span>
             </label>
             <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
               <input id="bonusTrainKeep" type="checkbox" checked class="w-5 h-5 mt-0.5 rounded accent-[#1e3a5f] shrink-0" />
@@ -289,13 +289,14 @@
       <div class="space-y-2 min-w-0">
         <div class="text-xs font-bold text-[#1e3a5f] bg-blue-50/70 rounded-lg px-3 py-1.5">
           👆 點任一年份，直接算那年考警佐班要考幾分
+          <span class="block mt-1 text-[11px] font-semibold text-slate-500 leading-relaxed">※ 系統年度係核計前一曆年實績（例：119 年度加分＝118 年全年實績）。</span>
         </div>
         <div class="overflow-hidden rounded-xl border border-slate-200">
           <table class="w-full text-sm border-collapse">
             <thead>
               <tr class="bg-slate-100 text-slate-600 text-xs border-b border-slate-200">
                 <th class="py-2.5 px-2.5 text-left font-bold">年度</th>
-                <th class="py-2.5 px-2 text-right font-bold">今年加</th>
+                <th class="py-2.5 px-2 text-right font-bold whitespace-nowrap">核計前年</th>
                 <th class="py-2.5 px-2 text-right font-bold text-red-600">倒扣</th>
                 <th class="py-2.5 px-2.5 text-right font-bold text-[#1e3a5f]">總分</th>
               </tr>
@@ -353,6 +354,7 @@
           <span class="text-xs text-slate-700 leading-relaxed">
             <strong id="lblDecDiff">扣掉 12 月截算差（約 -0.93 分）</strong>
             <span class="block text-[11px] text-slate-500">警佐班只算到前一年 11/30，會比年度積分少約 1 個月。</span>
+            <span class="block mt-1 text-[11px] font-semibold text-amber-700 leading-relaxed">※ 若 1 月報名時服務機關尚未採計剛結束該年度考績，實際資績會再減 3.00 分（筆試約須多考 4.5 分）。</span>
           </span>
         </label>
       </div>
@@ -517,7 +519,7 @@
           medalOn: false, medalYear: 119,
           extraSen: 0,
           trainFill: false,
-          trainKeep: true
+          trainKeep: false
         },
         targetScore: 110,
         sim: {
@@ -842,7 +844,7 @@
     function renderResults() {
       const Y = Number(state.baseYear);
       document.getElementById('lblThisYear').textContent = `今年（${Y} 年）預計共拿幾支`;
-      document.getElementById('lblTrainFill').textContent = `明年（${Y + 1} 年）統籌訓練補滿上限 (+1 分)`;
+      document.getElementById('lblTrainFill').textContent = `次年（${Y + 1} 年）補滿訓練進修上限 +1.00 分`;
       document.getElementById('futureEvalHint').textContent = state.futureEvalIsA
         ? '目前設定：甲等 +3 分／年'
         : '目前設定：乙等 +2 分／年';
@@ -937,7 +939,7 @@
                   const idx = items[0].dataIndex;
                   const r = rows[idx];
                   if (r.isBase) return '基準起算年度';
-                  return `今年加：+${fmt(r.add)} 分\n倒扣明細：${r.deductNote}`;
+                  return `核計前年：+${fmt(r.add)} 分\n倒扣明細：${r.deductNote}`;
                 }
               }
             }
